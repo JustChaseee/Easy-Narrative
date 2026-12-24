@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICHART Narrative Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, quick, built for the end of a long shift
+   IDEA: the run sheet clipboard — fields on the left, the finished narrative on the right
+   PICTURE: the live ICHART narrative itself, large, in ePCR caps
+   COLOUR and TYPE: white ground, charcoal ink, one ambulance red accent; Barlow / Barlow Condensed, Plex Mono for narrative
+   LAYOUT: two columns (inputs | narrative) stacking on phones, narrative first under 900px */
+:root{color-scheme:light dark;--bg:#ffffff;--panel:#f4f5f6;--line:#d9dcdf;--ink:#1b1d1f;--mut:#5d6368;--red:#c0261c;--redbg:#fbe9e7}
+@media(prefers-color-scheme:dark){:root{--bg:#141618;--panel:#1d2023;--line:#33383d;--ink:#eceef0;--mut:#a2a9af;--red:#ff6b5e;--redbg:#3a1d1a}}
+:root[data-theme=light]{color-scheme:light;--bg:#ffffff;--panel:#f4f5f6;--line:#d9dcdf;--ink:#1b1d1f;--mut:#5d6368;--red:#c0261c;--redbg:#fbe9e7}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141618;--panel:#1d2023;--line:#33383d;--ink:#eceef0;--mut:#a2a9af;--red:#ff6b5e;--redbg:#3a1d1a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(4vw,16px) 12px;border-bottom:4px solid var(--red);display:flex;flex-wrap:wrap;align-items:end;gap:8px 24px;justify-content:space-between}
+h1{font:700 clamp(30px,4vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0}
+header p{margin:0;color:var(--mut);font-size:14px;max-width:52ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;padding:20px max(4vw,16px) 40px;max-width:1400px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 16px Barlow;border-radius:8px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:12px 14px 14px;margin:0 0 12px;background:var(--panel)}
+legend{font:700 20px "Barlow Condensed";padding:0 6px}legend b{color:var(--red);margin-right:6px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut)}
+input,select,textarea{width:100%;margin-top:3px;font:16px Barlow;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:44px}
+textarea{resize:vertical;min-height:64px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);font-weight:500;margin-top:8px}.chk input{width:20px;min-height:20px;margin:0}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+.steps{display:flex;gap:6px;margin-bottom:10px}
+.steps button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--mut);font:700 18px "Barlow Condensed";cursor:pointer}
+.steps button.on{background:var(--red);border-color:var(--red);color:#fff}
+.steps button.done{color:var(--ink)}
+.qtxt{font:700 clamp(22px,3vw,28px)/1.15 "Barlow Condensed";margin:4px 0 12px}
+.qtxt small{display:block;font:600 13px Barlow;color:var(--red);margin-bottom:2px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{min-height:50px;padding:0 18px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 17px Barlow;cursor:pointer}
+.opt,.steps button,.btn,.cx,#list li button,.secs button,.tabs button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+@media(hover:hover){.opt:hover{border-color:var(--red)}}
+.opt:active{background:var(--redbg);border-color:var(--red);transform:scale(.97)}
+@media(prefers-reduced-motion:reduce){.opt:active{transform:none}}
+.opt[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.opt.go{background:var(--red);color:#fff;border-color:var(--red)}
+#pin input{flex:1;margin:0}
+.opt.cust{border-style:dashed}
+.cwrap{display:inline-flex;align-items:center}.cwrap .opt{border-radius:10px 0 0 10px}
+.cx{min-height:50px;width:36px;border:1px dashed var(--line);border-left:0;border-radius:0 10px 10px 0;background:var(--bg);color:var(--mut);font-size:18px;cursor:pointer}.cx:hover{color:var(--red)}
+.qa{display:flex;gap:8px;align-items:stretch}.qa textarea{min-height:52px;font-size:17px;margin:0;resize:none;overflow:hidden}.qa .btn{flex:none}
+#list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+#list li{display:flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:4px 4px 4px 12px;font-size:15px;max-width:100%}
+#list li span{overflow-wrap:anywhere}
+#list li .sb{width:28px;height:28px;border-radius:6px;background:var(--ink);color:var(--bg);font:700 15px 'Barlow Condensed';font-size:15px;margin-left:-6px}
+#list li button{border:0;background:none;color:var(--mut);font-size:18px;width:32px;height:32px;border-radius:50%;cursor:pointer;flex:none}
+#list li button:hover{background:var(--redbg);color:var(--red)}
+#list li.new{animation:pop .35s ease-out}@keyframes pop{from{background:var(--redbg)}}
+@media(prefers-reduced-motion:reduce){#list li.new{animation:none}}
+.btn{min-height:44px;padding:0 18px;border:0;border-radius:8px;font:600 16px Barlow;cursor:pointer;background:var(--red);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:wait}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+#out{position:sticky;top:12px;align-self:start}
+@media(max-width:900px){#out{position:static}}
+.sheet{border:1px solid var(--line);border-top:6px solid var(--red);border-radius:10px;padding:16px;background:var(--bg);box-shadow:0 8px 24px -16px rgba(0,0,0,.35)}
+.sheet h2{font:700 22px "Barlow Condensed";margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#nar{font:15px/1.6 "IBM Plex Mono",monospace;min-height:420px;text-transform:none;white-space:pre-wrap}
+#status{font-size:14px;color:var(--mut);min-height:20px}
+#status.err{color:var(--red)}
+.secs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}.secs span{font-size:13px;color:var(--mut);font-weight:600;margin-right:4px}
+.secs button{min-height:40px;min-width:52px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:700 16px 'Barlow Condensed';cursor:pointer}.secs button:disabled{opacity:.35;cursor:default}
+.warn{background:var(--redbg);border-radius:8px;padding:8px 12px;font-size:14px;margin-top:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>ICHART Narrative Builder</h1>
+  <p>Type or dictate your call notes and Claude writes the narrative, or fill in the form for an instant template. No names, DOBs or addresses.</p>
+</header>
+<main>
+<section>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-ai" aria-selected="true">Quick notes (Claude)</button>
+    <button role="tab" id="t-form" aria-selected="false">Form (instant)</button>
+  </div>
+
+  <div id="p-ai">
+    <fieldset class="picks"><legend>Quick picks</legend>
+      <nav class="steps" id="steps" aria-label="Jump to section"></nav>
+      <p class="qtxt" id="qtxt" aria-live="polite"></p>
+      <div class="opts" id="opts"></div>
+      <div class="row" id="pin" hidden><input id="pinv" autocomplete="off"><button class="btn" id="pinb">Add</button></div>
+      <div class="row">
+        <button class="btn ghost" id="pback">← Back</button>
+        <button class="btn ghost" id="pskip">Skip</button>
+        <button class="btn ghost" id="prestart">Start over</button>
+      </div>
+    </fieldset>
+    <fieldset><legend>Add details: any order, any way</legend>
+      <label for="quick">Type a detail and press Enter. Add the next one whenever it comes to you.</label>
+      <div class="qa">
+        <textarea id="quick" rows="1" placeholder="e.g. hx copd   ·   2L NC   ·   walked to stretcher   ·   wheezing bilat"></textarea>
+        <button class="btn" id="add" aria-label="Add detail">Add</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost" id="mic" hidden>🎙 Dictate</button>
+        <label class="chk" style="margin:0"><input type="checkbox" id="auto" checked> Update narrative as I add</label>
+      </div>
+      <ol id="list" aria-label="Details added"></ol>
+      <p id="mode" class="note" hidden style="color:var(--red);font-weight:600"></p>
+      <p id="empty" class="note">Nothing added yet. Details can be one word or a whole paragraph. To correct something, just add the fix (e.g. "actually 4 LPM") and it replaces the old detail.</p>
+      <div class="row">
+        <button class="btn" id="gen">Write narrative</button>
+        <button class="btn ghost" id="clr">New call (clear all)</button>
+      </div>
+      <p class="note">Each detail is sorted into I, C, H, A, R or T wherever it belongs. Nothing gets made up: anything a section still needs shows as *** for you to fill in.</p>
+    </fieldset>
+    <fieldset><legend>Defaults</legend>
+      <div class="g">
+        <div><label for="d-unit">Your unit</label><input id="d-unit" value="M10"></div>
+        <div><label for="d-dest">Usual destination</label><input id="d-dest" value="PNH"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="d-caps" checked> ALL CAPS output (ePCR style)</label>
+    </fieldset>
+  </div>
+
+  <form id="p-form" hidden>
+    <fieldset><legend><b>I</b>Incident</legend><div class="g">
+      <div><label for="f-unit">Unit</label><input id="f-unit" value="M10"></div>
+      <div><label for="f-call">Dispatched for</label><input id="f-call" value="breathing problems"></div>
+      <div><label for="f-loc">Location</label><input id="f-loc" value="private residence"></div>
+      <div><label for="f-resp">Response</label><select id="f-resp"><option value="EMERGENCY WITH NO DELAY, LIGHTS AND SIRENS">Emergency, L&amp;S</option><option value="NON-EMERGENCY WITH NO DELAY">Non-emergency</option></select></div>
+    </div></fieldset>
+    <fieldset><legend><b>C</b>Chief complaint</legend><div class="g">
+      <div><label for="f-age">Age (optional)</label><input id="f-age" inputmode="numeric"></div>
+      <div><label for="f-sex">Sex</label><select id="f-sex"><option>MALE</option><option>FEMALE</option></select></div>
+      <div><label for="f-cc">Chief complaint</label><input id="f-cc" value="SOB and coughing"></div>
+      <div><label for="f-ccn">Note</label><input id="f-ccn" value="all of which are chronic due to preexisting conditions"></div>
+    </div></fieldset>
+    <fieldset><legend><b>H</b>History</legend>
+      <label for="f-hx">Medical history</label><input id="f-hx" value="COPD, bronchitis, pneumonia">
+      <label for="f-hxn" style="margin-top:8px">Other history notes</label><input id="f-hxn" value="Wears oxygen non compliantly">
+      <label class="chk"><input type="checkbox" id="f-rx" checked> "Current Rx and known allergies listed if available"</label>
+    </fieldset>
+    <fieldset><legend><b>A</b>Assessment</legend><div class="g">
+      <div><label for="f-ms">Presentation</label><input id="f-ms" value="walking/talking"></div>
+      <div><label for="f-gcs">GCS</label><input id="f-gcs" value="15"></div>
+      <div><label for="f-fast">FAST ED</label><input id="f-fast" value="0"></div>
+      <div><label for="f-skin">Skin</label><input id="f-skin" value="flush dry and warm; afebrile"></div>
+    </div>
+      <label for="f-air" style="margin-top:8px">Airway / neck</label><input id="f-air" value="Airway open and patent with no signs of JVD and trachea mid-line">
+      <label for="f-chest" style="margin-top:8px">Chest / lungs</label><input id="f-chest" value="Chest rise and fall equal bilaterally with wheezing noted bilaterally">
+      <label for="f-abd" style="margin-top:8px">Abdomen / pelvis / extremities</label><input id="f-abd" value="Abdomen soft non tender in all quadrants with hip stable and intact with upp/lower extremities intact with positive PMSx4">
+      <label for="f-ax" style="margin-top:8px">Other findings</label><input id="f-ax">
+      <label class="chk"><input type="checkbox" id="f-vit" checked> "Vitals obtained and noted"</label>
+    </fieldset>
+    <fieldset><legend><b>R</b>Rx / treatment</legend>
+      <label for="f-tx">Treatments given</label><textarea id="f-tx">PT placed on oxygen via NC at 2 LPM which is what PT normally wears at home</textarea>
+      <label class="chk"><input type="checkbox" id="f-notx" checked> "No other Rx given to this PT by this unit"</label>
+    </fieldset>
+    <fieldset><legend><b>T</b>Transport</legend><div class="g">
+      <div><label for="f-mv">Moved to stretcher</label><select id="f-mv"><option value="AMBULATORY ON SCENE TO THE STRETCHER">Ambulatory</option><option value="ASSISTED TO THE STRETCHER">Assisted</option><option value="MOVED VIA STAIR CHAIR TO THE STRETCHER">Stair chair</option><option value="MOVED VIA SHEET DRAG/CARRY TO THE STRETCHER">Sheet carry</option></select></div>
+      <div><label for="f-mode">Transport</label><select id="f-mode"><option value="NON EMERGENCY">Non-emergency</option><option value="EMERGENCY">Emergency</option></select></div>
+      <div><label for="f-dest">Destination</label><input id="f-dest" value="PNH"></div>
+    </div>
+      <label class="chk"><input type="checkbox" id="f-ed" checked> Standard ED arrival / report-to-nurse line</label>
+    </fieldset>
+    <div class="row"><button type="button" class="btn ghost" id="reset">Reset to sample</button></div>
+  </form>
+</section>
+
+<section id="out">
+  <div class="sheet">
+    <h2>Narrative <span class="row" style="margin:0"><button class="btn" id="copy">Copy</button></span></h2>
+    <textarea id="nar" aria-label="Generated narrative" spellcheck="false"></textarea>
+    <div id="status" aria-live="polite"></div>
+    <div class="secs" id="secs" aria-label="Copy one section"></div>
+    <p class="warn">Review every line before pasting. It's your signature on the chart.</p>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const nar=$('nar'),st=$('status');
+const say=(m,err)=>{st.textContent=m;st.className=err?'err':''};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+/* tabs */
+let tab='ai';
+function show(t){tab=t;$('t-ai').setAttribute('aria-selected',t==='ai');$('t-form').setAttribute('aria-selected',t==='form');$('p-ai').hidden=t!=='ai';$('p-form').hidden=t!=='form';if(t==='form')build()}
+$('t-ai').addEventListener('click',()=>show('ai'));$('t-form').addEventListener('click',()=>show('form'));
+
+/* remembered defaults */
+for(const k of ['d-unit','d-dest']){const v=store.get(k);if(v)$(k).value=v;$(k).addEventListener('input',()=>store.set(k,$(k).value))}
+const cv=store.get('d-caps');if(cv!==null)$('d-caps').checked=cv==='1';$('d-caps').addEventListener('change',()=>store.set('d-caps',$('d-caps').checked?'1':'0'));
+/* details list */
+let items=[];
+try{items=JSON.parse(store.get('items')||'[]')}catch(e){items=[]}
+if(!items.length&&store.get('notes'))items=store.get('notes').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+items=items.map(x=>typeof x==='string'?{t:x,s:guess(x)}:x);
+/* best guess at which ICHART section a typed detail belongs in; tap its letter to change */
+function guess(t){
+  if(/gcs|fast ?ed|a ?& ?o|alert|orient|skin|lung|wheez|rhonch|rales|crackl|abd|pms|jvd|trache|airway|pupil|bgl|12.?lead|vitals|found|febrile|chest rise|pelvi|hip stable/i.test(t))return 'A';
+  if(/transport|stretcher|stair ?chair|hospital|report|nurse|refus|secured|arriv|\bED\b|stroke alert|position/i.test(t))return 'T';
+  if(/given|administ|placed on|\bnc\b|nrb|lpm|\biv\b|\bio\b|\bmg\b|neb|splint|collar|smr|cpap|bvm|aspirin|nitro|zofran|narcan|albuterol|duoneb|epi|glucose|d10|no other rx/i.test(t))return 'R';
+  if(/dispatch|respond|lights|siren|on scene|delay|\bpd\b|fire dept|bystander|called 911|residence|nursing home/i.test(t))return 'I';
+  if(/\bhx\b|history|pmh|blood thinner|home o2|home oxygen|complian/i.test(t))return 'H';
+  if(/\bcc\b|complain|c\/o|states|denies|onset|\byo\b|years? old|\bmale\b|female|chief|radiat/i.test(t))return 'C';
+  return 'A';
+}
+const q=$('quick'),list=$('list');
+const save=()=>store.set('items',JSON.stringify(items));
+function renderList(flashLast){
+  list.textContent='';
+  items.forEach((it,i)=>{
+    const li=document.createElement('li');if(flashLast&&i===items.length-1)li.className='new';
+    const sb=document.createElement('button');sb.type='button';sb.className='sb';sb.textContent=it.s;sb.title='Section '+it.s+' (tap to change)';
+    sb.addEventListener('click',()=>{const o='ICHART';it.s=o[(o.indexOf(it.s)+1)%6];save();renderList();queue()});
+    const sp=document.createElement('span');sp.textContent=it.t;
+    const x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','Remove: '+it.t);
+    x.addEventListener('click',()=>{items.splice(i,1);save();renderList();queue()});
+    li.append(sb,sp,x);list.append(li);
+  });
+  $('empty').hidden=items.length>0;
+}
+function addItem(text){
+  const t=text.trim();if(!t)return;
+  items.push({t,s:guess(t)});save();renderList(true);queue();
+}
+const grow=()=>{q.style.height='auto';q.style.height=Math.max(52,q.scrollHeight)+'px'};
+q.addEventListener('input',grow);
+q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();addItem(q.value);q.value='';grow()}});
+$('add').addEventListener('click',()=>{addItem(q.value);q.value='';grow();q.focus()});
+$('clr').addEventListener('click',()=>{
+  if($('clr').dataset.arm!=='1'){$('clr').dataset.arm='1';$('clr').textContent='Tap again to clear';setTimeout(()=>{$('clr').dataset.arm='';$('clr').textContent='New call (clear all)'},3000);return}
+  items=[];save();renderList();resetFlow();nar.value='';say('Cleared. Ready for the next call.');$('clr').dataset.arm='';$('clr').textContent='New call (clear all)';q.focus();
+});
+/* auto-update: rewrite shortly after the last added detail */
+let timer=null;
+function queue(){if(!$('auto').checked)return;clearTimeout(timer);if(!sample){timer=setTimeout(localBuild,150);return}if(!items.length)return;timer=setTimeout(()=>write(),1200)}
+const av=store.get('auto');if(av!==null)$('auto').checked=av==='1';$('auto').addEventListener('change',()=>store.set('auto',$('auto').checked?'1':'0'));
+renderList();
+
+/* form template */
+const v=id=>$(id).value.trim();
+const s=t=>t?t.replace(/[\s.]+$/,'')+'.':'';
+function build(){
+  const u=v('f-unit')||'***UNIT***';
+  const I=`I - ${u} DISPATCHED TO A ${v('f-call')||'***'} AT A ${v('f-loc')||'***'}. ${u} RESPONDED ${$('f-resp').value}. ${u} ARRIVED ON SCENE.`;
+  const age=v('f-age');
+  const C=`C - PT IS A ${age?age+' YO ':''}${$('f-sex').value} PT WITH A CC OF ${v('f-cc')||'***'}${v('f-ccn')?', '+v('f-ccn'):''}.`;
+  const H=`H - PT HAS A HISTORY OF ${s(v('f-hx')||'***')} ${s(v('f-hxn'))} ${$('f-rx').checked?'CURRENT RX AND KNOWN ALLERGIES LISTED IF AVAILABLE.':''}`;
+  const A=`A - ASSESSMENT FOUND PT ${v('f-ms')}, GCS ${v('f-gcs')||'***'}, FAST ED OF ${v('f-fast')||'***'}. SKIN ${s(v('f-skin'))} ${s(v('f-air'))} ${s(v('f-chest'))} ${s(v('f-abd'))} ${s(v('f-ax'))} ${$('f-vit').checked?'VITALS OBTAINED AND NOTED.':''}`;
+  const R=`R - ${s(v('f-tx'))} ${$('f-notx').checked?'NO OTHER RX GIVEN TO THIS PT BY THIS UNIT.':''}`;
+  const T=`T - PT ${$('f-mv').value} AND SECURED VIA STRETCHER STRAPS, AND TRANSPORTED ${$('f-mode').value} TO ${v('f-dest')||'***'}. ${$('f-ed').checked?'UPON ARRIVAL TO ED PT REGISTERED WITH ED STAFF AND TRANSFERRED TO ED ROOM WITH CARE AND REPORT GIVEN TO SIGNING NURSE.':''}`;
+  nar.value=[I,C,H,A,R,T].map(x=>x.replace(/\s{2,}/g,' ').trim().toUpperCase()).join('\n\n');
+  say('Built from form. Edit freely before copying.');
+}
+const form=$('p-form'),defaults={};
+for(const el of form.querySelectorAll('input,select,textarea'))defaults[el.id]=el.type==='checkbox'?el.checked:el.value;
+form.addEventListener('input',build);form.addEventListener('change',build);
+$('reset').addEventListener('click',()=>{for(const [id,val] of Object.entries(defaults)){const el=$(id);if(el.type==='checkbox')el.checked=val;else el.value=val}build()});
+
+
+/* ---------- quick picks flow ---------- */
+const SEC={I:'Incident',C:'Chief complaint',H:'History',A:'Assessment',R:'Rx / treatment',T:'Transport'};
+const nums=(a,b,f)=>{const r=[];for(let n=a;a<b?n<=b:n>=b;n+=a<b?1:-1)r.push([String(n),f?f(n):String(n)]);return r};
+const recentDest=()=>{let r=[];try{r=JSON.parse(store.get('dests')||'[]')}catch(e){}const d=v('d-dest');if(d&&!r.includes(d))r.unshift(d);return r.slice(0,6).map(x=>[x])};
+const has=(c,re)=>re.test(String(c.call||''))||(c.cc||[]).some(x=>re.test(x));
+const TX=c=>!c.outcome||c.outcome==='transport';
+const OUT=c=>c.outcome||'transport';
+const UNIT=()=>($('d-unit').value.trim()||'unit');
+/* cancelled calls only document the Incident section */
+const allowed=n=>(!n.when||n.when(ctx))&&(!/^(enroute|onscene)$/.test(OUT(ctx))||n.s==='I');
+const STR=c=>/stroke|cva/i.test(String(c.call||''))||!!c.fpos;
+const NEG=[['CP',/chest/i],['SOB',/sob|breath/i],['N/V',/n\/v|nause|vomit/i],['Dizziness',/dizz/i],['HA',/head/i],['Abd pain',/abd/i],['Fever',/fever/i],['LOC',/uncon|loc|fall/i],['Neck/back pain',/neck|back/i],['Weakness',/weak/i]];
+const F=[
+ {id:'unit',s:'I',q:'What truck are you on?',o:()=>{const u=$('d-unit').value.trim();return u?[[u]]:[]},input:'type truck / unit #',add:v=>{const u=String(v).trim().toUpperCase();if(u){$('d-unit').value=u;store.set('d-unit',u)}return null}},
+ {id:'outcome',s:'I',key:'outcome',q:'How did this call end?',o:[['Transport','transport'],['Refusal','refusal'],['Cancelled on scene','onscene'],['Cancelled en route','enroute']],add:()=>null},
+ {id:'call',s:'I',key:'call',q:'Dispatched for?',o:[['Breathing problems'],['Chest pain'],['Fall'],['Sick person'],['Unconscious / unresponsive'],['Stroke / CVA'],['Seizure'],['Diabetic problem'],['Abdominal pain'],['MVC'],['Psych / behavioral'],['Lift assist']],input:'other call type',add:v=>`dispatched to a ${v}`},
+ {id:'loc',s:'I',q:'Location?',o:[['Private residence'],['Nursing home / ALF'],['Public place'],['Roadway'],['Business'],["Doctor's office / clinic"]],input:'other location',add:v=>`at a ${v}`},
+ {id:'resp',s:'I',q:'Response?',o:[['Emergency, L&S','responded emergency with no delay, lights and sirens'],['Non-emergency','responded non-emergency with no delay'],['Delayed',null,'delay']]},
+ {id:'cer',s:'I',when:c=>c.outcome==='enroute',q:'Cancelled en route by?',o:[['Dispatch'],['PD'],['Fire'],['Another unit'],['Caller'],['Facility staff']],input:'other',add:v=>`${UNIT()} cancelled en route by ${v} prior to arrival`},
+ {id:'cos',s:'I',when:c=>c.outcome==='onscene',q:'Cancelled on scene by?',o:[['PD'],['Fire'],['Another unit'],['Facility staff'],['Caller'],['Dispatch']],input:'other',add:v=>`${UNIT()} cancelled on scene by ${v}`},
+ {id:'cosp',s:'I',when:c=>c.outcome==='onscene',q:'PT contact?',o:[['No PT contact','no pt contact made'],['No PT found','no pt found on scene'],['PT contact made','pt contact made prior to cancellation'],['Care transferred','pt care transferred to another unit']]},
+ {id:'delay',sub:1,s:'I',q:'Reason for delay?',input:'e.g. traffic, weather, staging',add:v=>`response delayed due to ${v}`},
+ {id:'sex',s:'C',q:'Patient sex?',o:[['Male','male pt'],['Female','female pt']]},
+ {id:'age',s:'C',q:'Age?',input:'years',add:v=>`${v} YO`},
+ {id:'cc',noNone:1,s:'C',key:'cc',q:'Chief complaint? (pick all)',multi:1,o:[['SOB'],['Coughing'],['Chest pain'],['Weakness'],['AMS'],['Abdominal pain'],['N/V'],['Dizziness'],['Fall'],['Pain'],['Fever']],input:'other complaint',add:v=>v.length?`CC of ${v.join(' and ')}`:null},
+ {id:'onset',s:'C',q:'Is this…',o:[['Chronic','CC is chronic due to preexisting conditions'],['New onset','CC is new onset'],['Worse than normal','CC is worse than pt baseline']]},
+ {id:'cpo',s:'C',when:c=>has(c,/chest/i),q:'Chest pain onset?',o:[['Sudden','chest pain onset sudden'],['Gradual','chest pain onset gradual']]},
+ {id:'cpp',s:'C',when:c=>has(c,/chest/i),q:'Chest pain worse with? (pick all)',multi:1,o:[['Exertion'],['Breathing'],['Palpation'],['Movement'],['Lying flat']],none:'chest pain not affected by exertion, breathing, palpation or movement',add:v=>v.length?`chest pain worse with ${v.join(', ').toLowerCase()}`:null},
+ {id:'cpq',s:'C',when:c=>has(c,/chest/i),q:'Chest pain feels like? (pick all)',multi:1,o:[['Pressure'],['Tightness'],['Sharp'],['Dull'],['Crushing'],['Burning'],['Tearing']],input:'other description',add:v=>v.length?`chest pain described as ${v.join(', ').toLowerCase()}`:null},
+ {id:'cpr',s:'C',when:c=>has(c,/chest/i),q:'Radiates to? (pick all)',multi:1,o:[['Left arm'],['Right arm'],['Jaw'],['Neck'],['Back'],['Epigastric']],none:'chest pain non-radiating',add:v=>v.length?`chest pain radiating to ${v.join(', ').toLowerCase()}`:null},
+ {id:'fm',s:'C',when:c=>has(c,/fall/i),q:'How did PT fall?',o:[['Tripped / slipped','pt states they tripped/slipped'],['Legs got weak','pt states legs became weak'],['Dizzy first','pt states they became dizzy prior to fall'],['Unwitnessed / unknown','fall unwitnessed, mechanism unknown']],input:'other mechanism'},
+ {id:'fh',s:'C',when:c=>has(c,/fall/i),q:'Fell from?',o:[['Standing','ground level fall from standing'],['Seated','fall from seated position'],['Bed','fall from bed'],['Stairs','fall down stairs']]},
+ {id:'fhh',s:'C',when:c=>has(c,/fall/i),q:'Hit head?',o:[['No','pt denies hitting head'],['Yes','pt hit head during fall'],['Unknown','unknown if pt hit head']]},
+ {id:'floc',s:'C',when:c=>has(c,/fall/i),q:'Loss of consciousness?',o:[['No','pt denies LOC'],['Yes','positive LOC'],['Unknown','unknown LOC']]},
+ {id:'neg',s:'C',q:'PT denies? (pick all)',multi:1,o:c=>NEG.filter(([l,re])=>!has(c,re)).map(([l])=>[l]),input:'other',add:v=>v.length?`pt denies ${v.join(', ')}`:null},
+ {id:'hx',s:'H',q:'Medical history? (pick all)',multi:1,o:[['COPD'],['CHF'],['HTN'],['Diabetes'],['Asthma'],['CAD / MI'],['A-fib'],['Stroke'],['Seizures'],['Dementia'],['Renal failure / dialysis'],['Cancer'],['Bronchitis'],['Pneumonia']],input:'other history',none:'no known medical hx',add:v=>v.length?`hx of ${v.join(', ')}`:null},
+ {id:'o2h',s:'H',when:c=>RESP.test(String(c.call||''))||(c.cc||[]).some(x=>RESP.test(x)),q:'Home oxygen?',o:[['No',null],['Yes, compliant','wears home oxygen compliantly'],['Yes, non-compliant','wears oxygen non compliantly']]},
+ {id:'fbt',s:'H',when:c=>has(c,/fall/i),q:'Blood thinners?',o:[['No','pt denies blood thinners'],['Yes','pt on blood thinners'],['Unknown','unknown if pt on blood thinners']]},
+ {id:'pres',s:'A',q:'How was PT found?',o:[['Walking / talking','pt found walking/talking'],['Sitting upright','pt found sitting upright'],['In bed','pt found in bed'],['On the floor','pt found on the floor'],['In vehicle','pt found in vehicle'],['Unresponsive','pt found unresponsive']]},
+ {id:'gcs',s:'A',q:'GCS 15?',o:[['Yes','GCS 15'],['No',null,'gcsn']]},
+ {id:'gcsn',sub:1,s:'A',q:'GCS?',o:nums(14,3,n=>'GCS '+n)},
+ {id:'ao',s:'A',q:'Alert & oriented x4?',o:[['Yes','A&Ox4'],['No',null,'aon'],['Unresponsive','unresponsive, not alert or oriented']]},
+ {id:'aon',noNone:1,sub:1,s:'A',q:'NOT oriented to? (pick all)',multi:1,o:[['Person'],['Place'],['Time'],['Event']],add:v=>v.length?`A&Ox${4-v.length}, not oriented to ${v.join(', ').toLowerCase()}`:null},
+ {id:'fast',s:'A',q:'FAST ED?',o:[['0','FAST ED of 0'],['Positive',null,'fastn'],['Not done',null]]},
+ {id:'fastn',sub:1,s:'A',key:'fpos',q:'FAST ED score?',o:nums(1,9,n=>'FAST ED of '+n)},
+ {id:'lkw',s:'A',when:STR,q:'Last known well?',input:'time, e.g. 1430',noCust:1,add:v=>`LKW ${v}`},
+ {id:'skin',s:'A',q:'Skin pink, warm & dry?',o:[['Yes','skin pink warm and dry'],['No',null,'skc']]},
+ {id:'skc',sub:1,s:'A',q:'Skin color?',key:'skc',o:[['Pale'],['Flushed'],['Cyanotic'],['Jaundiced'],['Mottled'],['Normal']],add:()=>null,next:'skt'},
+ {id:'skt',sub:1,s:'A',q:'Skin temperature?',key:'skt',o:[['Warm'],['Cool'],['Hot'],['Cold']],add:()=>null,next:'skm'},
+ {id:'skm',sub:1,s:'A',q:'Skin moisture?',o:[['Dry'],['Diaphoretic'],['Clammy']],add:(v,c)=>`skin ${c.skc||''} ${c.skt||''} and ${v}`.replace(/\s+/g,' ').toLowerCase()},
+ {id:'feb',s:'A',q:'Temperature?',o:[['Afebrile','afebrile'],['Febrile','febrile'],['PT refused','pt refused temperature']]},
+ {id:'air',s:'A',q:'Airway open & patent?',o:[['Yes','airway open and patent'],['No',null,'airn']]},
+ {id:'airn',sub:1,s:'A',q:'Airway problem?',o:[['Secretions','airway with secretions present'],['Partially obstructed','airway partially obstructed'],['Snoring resps','snoring respirations noted'],['OPA placed','airway managed with OPA'],['NPA placed','airway managed with NPA']]},
+ {id:'neck',s:'A',q:'JVD / trachea?',o:[['No JVD, trachea midline','no signs of JVD and trachea mid-line'],['JVD present','JVD present, trachea mid-line'],['Trachea deviated','tracheal deviation noted']]},
+ {id:'rise',s:'A',q:'Chest rise & fall equal?',o:[['Yes','chest rise and fall equal bilaterally'],['No','chest rise and fall unequal']]},
+ {id:'lung',s:'A',q:'Lung sounds clear bilaterally?',o:[['Yes','lung sounds clear bilaterally'],['No',null,'lungs']]},
+ {id:'lungs',noNone:1,sub:1,s:'A',q:'What do you hear? (pick all)',multi:1,key:'ls',o:[['Wheezing'],['Rhonchi'],['Rales / crackles'],['Diminished'],['Absent'],['Stridor']],add:()=>null,next:'lungw'},
+ {id:'lungw',sub:1,s:'A',q:'Where?',o:[['Bilaterally'],['Left side'],['Right side'],['Bases'],['Upper lobes']],add:(v,c)=>`${(c.ls||[]).join(' and ').toLowerCase()||'abnormal lung sounds'} noted ${v.toLowerCase()}`},
+ {id:'abd',s:'A',q:'Abdomen soft & non-tender?',o:[['Yes','abdomen soft non tender in all quadrants'],['No',null,'abdn']]},
+ {id:'abdn',noNone:1,sub:1,s:'A',q:'Abdomen findings? (pick all)',multi:1,o:[['RUQ tender'],['LUQ tender'],['RLQ tender'],['LLQ tender'],['Epigastric tender'],['Tender all quadrants'],['Rigid'],['Distended']],add:v=>v.length?`abdomen: ${v.join(', ').toLowerCase()}`:null},
+ {id:'pel',s:'A',q:'Pelvis / hips stable?',o:[['Yes','hip stable and intact'],['No','pelvis/hip unstable']]},
+ {id:'pms',s:'A',q:'Extremities intact, PMS x4?',o:[['Yes','upper/lower extremities intact with positive PMSx4'],['No',null,'pmsn']]},
+ {id:'pmsn',noNone:1,sub:1,s:'A',q:'Deficit in? (pick all)',multi:1,o:[['LUE'],['RUE'],['LLE'],['RLE']],add:v=>v.length?`PMS deficit noted to ${v.join(', ')}`:null},
+ {id:'vit',s:'A',q:'Vitals?',o:[['Obtained','vitals obtained and noted'],['PT refused','pt refused vitals']]},
+ {id:'bgl',s:'A',q:'BGL?',o:[['Not checked',null],['Obtained and noted','BGL obtained and noted'],['PT refused','pt refused BGL']]},
+ {id:'ekg',s:'A',q:'12-lead?',o:[['No',null],['Yes',null,'ekgv'],['PT refused','pt refused 12-lead']]},
+ {id:'ekgv',sub:1,s:'A',q:'12-lead shows?',o:[['Sinus rhythm'],['Sinus tach'],['Sinus brady'],['A-fib'],['STEMI']],input:'other',add:v=>`12-lead showing ${v}`},
+ {id:'o2',s:'R',q:'Oxygen?',o:[['None',null],['Nasal cannula',null,'nc'],['NRB','pt placed on oxygen via NRB at 15 LPM'],['BVM','ventilations assisted via BVM'],['CPAP','pt placed on CPAP']]},
+ {id:'cs',s:'R',when:c=>has(c,/fall|mvc|trauma|assault/i),q:'C-spine?',o:[['Not indicated','c-spine precautions not indicated'],['C-collar','c-collar applied'],['Full SMR','full spinal motion restriction applied']]},
+ {id:'nc',sub:1,s:'R',q:'NC at how many LPM?',key:'lpm',o:nums(1,6),add:()=>null,next:'nch'},
+ {id:'nch',sub:1,s:'R',q:'Is that what PT wears at home?',o:[['Yes','y'],['No','n']],add:(v,c)=>`pt placed on oxygen via NC at ${c.lpm} LPM${v==='y'?' which is what pt normally wears at home':''}`},
+ {id:'iv',s:'R',q:'IV?',key:'ivok',o:[['No',null],['Yes','ok','ivs'],['Attempted, unsuccessful','fail','ivs']],add:()=>null},
+ {id:'ivs',sub:1,s:'R',q:'Which side?',key:'side',o:[['Left'],['Right']],add:()=>null,next:'ivl'},
+ {id:'ivl',sub:1,s:'R',q:'Where?',key:'site',o:[['AC'],['Forearm'],['Hand'],['Wrist'],['Finger'],['Foot'],['EJ']],add:(v,c)=>c.ivok==='fail'?`IV attempted to ${(c.side||'').toLowerCase()} ${v}, unsuccessful`:null,next:c=>c.ivok==='fail'?null:'ivg'},
+ {id:'ivg',sub:1,s:'R',q:'Gauge?',key:'g',o:[['24'],['22'],['20'],['18'],['16']],add:()=>null,next:'ivf'},
+ {id:'ivf',sub:1,s:'R',q:'Fluids?',o:[['Saline lock','with saline lock'],['NS KVO','with NS at KVO'],['NS bolus','with NS bolus'],['None','-']],add:(v,c)=>`IV established ${c.g}G in ${(c.side||'').toLowerCase()} ${c.site}${v==='-'?'':' '+v}`},
+ {id:'meds',s:'R',q:'Meds given? (pick all, type doses in the box)',multi:1,o:[['Aspirin'],['Nitroglycerin'],['Albuterol'],['DuoNeb'],['Zofran'],['Narcan'],['Oral glucose'],['D10'],['Epinephrine'],['Solu-Medrol']],input:'other med (dose/route ok)',add:v=>v.length?`administered ${v.join(', ')}`:null},
+ {id:'nox',s:'R',q:'Anything else given?',o:[['No','no'],['Yes (type it below)',null]],add:()=>items.some(it=>it.s==='R'&&!/^no (other )?rx/i.test(it.t))?'no other rx given to this pt by this unit':'no rx given to this pt by this unit'},
+ {id:'tm',s:'T',key:'tm',when:TX,q:'Transport mode?',o:[['Non-emergency','transported non emergency'],['Emergency, L&S','transported emergency, lights and sirens']]},
+ {id:'ref1',s:'T',when:c=>c.outcome==='refusal',q:'Refusal: decision-making capacity?',o:[['Yes, A&Ox4 / GCS 15','pt A&Ox4, GCS 15 and deemed to have decision-making capacity'],['Concerns (type below)','-']],add:v=>v==='-'?'pt refused transport':'pt refused transport, '+v,next:'ref2'},
+ {id:'ref2',sub:1,s:'T',q:'Risks explained? (pick all)',multi:1,o:[['Worsening condition'],['Permanent disability'],['Death'],['Delay in care']],input:'other risk',add:v=>v.length?`risks of refusing transport explained to pt including ${v.join(', ').toLowerCase()}`:null,next:'ref3'},
+ {id:'ref3',sub:1,s:'T',q:'PT verbalized understanding?',o:[['Yes','pt verbalized understanding of risks'],['No','pt did not verbalize understanding of risks']],next:'ref4'},
+ {id:'ref4',sub:1,s:'T',q:'PT advised to? (pick all)',multi:1,o:[['Call 911 if worse','call 911 if condition worsens or changes'],['Follow up with PCP','follow up with PCP'],['Go to ED by POV','seek care at ED by POV']],add:v=>v.length?`pt advised to ${v.join(', ')}`:null,next:'ref5'},
+ {id:'ref5',sub:1,s:'T',q:'Refusal signed?',o:[['PT signed','pt signed refusal'],['PT refused to sign','pt refused to sign refusal']],next:'ref6'},
+ {id:'ref6',none:'refusal not witnessed',sub:1,s:'T',q:'Witnessed by? (pick all)',multi:1,o:[['Family'],['PD'],['Crew partner'],['Facility staff']],add:v=>v.length?`refusal witnessed by ${v.join(', ').toLowerCase()}`:null},
+ {id:'mv',s:'T',when:TX,q:'To the stretcher how?',o:[['Ambulatory','pt ambulatory on scene to the stretcher'],['Assisted','pt assisted to the stretcher'],['Stair chair','pt moved via stair chair to the stretcher'],['Sheet carry','pt moved via sheet carry to the stretcher'],['Lifted by crew','pt lifted to the stretcher by crew']]},
+ {id:'sec',s:'T',when:TX,q:'Secured?',o:[['Stretcher straps','secured via stretcher straps'],['Straps + rails up','secured via stretcher straps with rails up']]},
+ {id:'pos',s:'T',when:TX,q:'Position?',o:[['Position of comfort'],["Fowler's"],["Semi-Fowler's"],['Supine'],['Left lateral']],add:v=>`transported in ${v} position`},
+ {id:'dest',s:'T',when:TX,q:'Destination?',o:recentDest,input:'other hospital',add:v=>{try{let r=JSON.parse(store.get('dests')||'[]');r=[v,...r.filter(x=>x!==v)].slice(0,6);store.set('dests',JSON.stringify(r))}catch(e){}return `transported to ${v}`}},
+ {id:'sa',s:'T',when:c=>TX(c)&&STR(c),q:'Stroke alert called?',o:[['Yes','stroke alert called to receiving facility'],['No',null]]},
+ {id:'ed',s:'T',when:TX,q:'At the ED?',o:[['Standard handoff','upon arrival to ED pt registered with ED staff and transferred to ED room with care and report given to signing nurse'],['Different (type it below)',null]]}
+];
+const RESP=/breath|resp|sob|cough|wheez|asthma|copd|hypox|oxygen|o2|apnea|dyspnea/i;
+const N={};F.forEach((n,i)=>{n.i=i;N[n.id]=n});
+let cur='unit',mainIdx=0,ctx={},hist=[],picked=new Set();
+const canCust=n=>Array.isArray(n.o)&&n.input&&!n.noCust;
+const getCust=n=>{try{return JSON.parse(store.get('cust:'+n.id)||'[]')}catch(e){return[]}};
+const setCust=(n,a)=>store.set('cust:'+n.id,JSON.stringify(a));
+function addCust(n,t){if(!canCust(n))return;const c=getCust(n);const low=t.toLowerCase();if(c.some(x=>x.toLowerCase()===low)||n.o.some(x=>x[0].toLowerCase()===low))return;c.push(t);setCust(n,c)}
+const opts=n=>(typeof n.o==='function'?n.o(ctx):n.o||[]).map(([l,val,nx])=>({l,val:val===undefined?l:val,nx})).concat(canCust(n)?getCust(n).map(l=>({l,val:l,cust:1})):[]);
+function nextMain(from){for(let i=from+1;i<F.length;i++)if(!F[i].sub&&allowed(F[i]))return F[i].id;return null}
+function goto(id){cur=id;if(id&&!N[id].sub)mainIdx=N[id].i;picked=new Set();renderFlow()}
+function answer(val,nx,skip){
+  const n=N[cur];const before=JSON.parse(JSON.stringify(ctx));const added=[];
+  if(!skip&&n.key)ctx[n.key]=val;
+  if(!skip&&val!=null){
+    let d=n.add?n.add(val,ctx):(Array.isArray(val)?val.join(', '):val);
+    if(!d&&typeof n.none==='string'&&Array.isArray(val)&&!val.length)d=n.none;
+    if(d){const it={t:d,s:n.s};items.push(it);added.push(it)}
+  }
+  if(added.length){save();renderList(true);queue()}
+  hist.push({id:cur,added,ctx:before,mainIdx});
+  const nn=skip?null:(nx||(typeof n.next==='function'?n.next(ctx):n.next));
+  goto(nn||nextMain(mainIdx));
+}
+function back(){
+  const h=hist.pop();if(!h)return;
+  for(const d of h.added){const i=items.indexOf(d);if(i>-1)items.splice(i,1)}
+  if(h.added.length){save();renderList();queue()}
+  ctx=h.ctx;mainIdx=h.mainIdx;cur=h.id;picked=new Set();renderFlow();
+}
+function resetFlow(){ctx={};hist=[];goto('unit')}
+let guardUntil=0;const now=()=>performance.now();
+const guarded=fn=>e=>{if(now()<guardUntil)return;fn(e)};
+function btn(label,cls,fn){const b=document.createElement('button');b.type='button';b.className='opt'+(cls?' '+cls:'');b.textContent=label;b.addEventListener('click',guarded(fn));return b}
+function renderFlow(){
+  const steps=$('steps');steps.textContent='';
+  const order='ICHART';const curS=cur?N[cur].s:'';
+  for(const L of order){
+    const b=document.createElement('button');b.type='button';b.textContent=L;b.title='Jump to '+SEC[L];
+    if(L===curS)b.className='on';else if(!cur||order.indexOf(L)<order.indexOf(curS))b.className='done';
+    b.addEventListener('click',()=>goto((F.find(n=>n.s===L&&!n.sub&&allowed(n))||F.find(n=>n.s===L&&!n.sub)).id));steps.append(b);
+  }
+  guardUntil=now()+320;
+  const o=$('opts');o.textContent='';const qt=$('qtxt');qt.textContent='';
+  $('pback').disabled=!hist.length;$('pskip').hidden=!cur;
+  if(!cur){qt.textContent='All done. Add anything else below, or tap Write narrative.';$('pin').hidden=true;return}
+  const n=N[cur];
+  const sm=document.createElement('small');sm.textContent=n.s+' · '+SEC[n.s];qt.append(sm,document.createTextNode(n.q));
+  for(const op of opts(n)){
+    let b;
+    if(n.multi){b=btn(op.l,op.cust?'cust':'',()=>{picked.has(op.val)?picked.delete(op.val):picked.add(op.val);b.setAttribute('aria-pressed',String(picked.has(op.val)))});b.setAttribute('aria-pressed',String(picked.has(op.val)))}
+    else b=btn(op.l,op.cust?'cust':'',()=>answer(op.val,op.nx));
+    if(op.cust){const w=document.createElement('span');w.className='cwrap';const x=document.createElement('button');x.type='button';x.className='cx';x.textContent='×';x.setAttribute('aria-label','Remove '+op.l+' from list');x.addEventListener('click',()=>{setCust(n,getCust(n).filter(y=>y!==op.l));picked.delete(op.l);renderFlow()});w.append(b,x);o.append(w)}
+    else o.append(b);
+  }
+  if(n.multi){
+    if(!n.noNone)o.append(btn('None','',()=>answer([])));
+    o.append(btn('Done →','go',()=>{const extra=v('pinv');if(extra){addCust(n,extra);picked.add(extra)}$('pinv').value='';$('pinv').blur();answer([...picked])}));
+  }
+  $('pin').hidden=!n.input;$('pinv').value='';
+  $('pinv').placeholder=(n.input||'')+(canCust(n)?' (saved to this list)':'');
+  $('pinb').textContent=n.multi?'+ Add':'Add';
+}
+function pinAdd(){const t=v('pinv');if(!t||!cur)return;const n=N[cur];$('pinv').value='';addCust(n,t);if(n.multi){picked.add(t);renderFlow();$('pinv').focus()}else{$('pinv').blur();answer(t)}}
+$('pinb').addEventListener('click',pinAdd);
+$('pinv').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();pinAdd()}});
+$('pback').addEventListener('click',guarded(back));
+$('pskip').addEventListener('click',guarded(()=>answer(null,null,true)));
+$('prestart').addEventListener('click',resetFlow);
+renderFlow();
+
+/* copy */
+async function clip(t,msg){try{await navigator.clipboard.writeText(t);say(msg)}catch(e){nar.focus();nar.select();say('Selected. Press Ctrl+C / Cmd+C to copy.')}}
+function parts(){const m={};for(const p of nar.value.split(/\n\s*\n/)){const r=p.trim().match(/^([ICHART])\s*[-–:]\s*([\s\S]*)$/i);if(r)m[r[1].toUpperCase()]=r[2].trim()}return m}
+function problems(){const t=nar.value;const out=[];const n=(t.match(/\*\*\*/g)||[]).length;if(n)out.push(n+' *** spot'+(n>1?'s':'')+' to fill');const m=parts();const miss=[...'ICHART'].filter(L=>!m[L]);if(t.trim()&&miss.length)out.push('missing section '+miss.join(', '));return out}
+let armed=false,armT=null;
+$('copy').addEventListener('click',()=>{
+  const p=problems();
+  if(p.length&&!armed){armed=true;clearTimeout(armT);armT=setTimeout(()=>{armed=false},5000);say('Check first: '+p.join(', ')+'. Tap Copy again to copy anyway.',true);return}
+  armed=false;clip(nar.value,'Copied. Paste it into your ePCR.');
+});
+function renderSecs(){
+  const box=$('secs');box.textContent='';const m=parts();
+  const lab=document.createElement('span');lab.textContent='Copy section:';box.append(lab);
+  for(const L of 'ICHART'){const b=document.createElement('button');b.type='button';b.textContent=L;b.disabled=!m[L];b.title='Copy '+L+' section only';b.addEventListener('click',()=>{const t=parts()[L];if(t)clip(t,'Copied the '+L+' section.')});box.append(b)}
+}
+nar.addEventListener('input',renderSecs);
+{const d=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');Object.defineProperty(nar,'value',{get(){return d.get.call(nar)},set(x){d.set.call(nar,x);renderSecs()}})}
+
+/* Claude */
+const SAMPLE=`I - M10 DISPATCHED TO A BREATHING PROBLEMS AT A PRIVATE RESIDENCE. M10 RESPONDED EMERGENCY WITH NO DELAY, LIGHTS AND SIRENS. M10 ARRIVED ON SCENE.
+
+C - PT IS A MALE PT WITH A CC OF SOB AND COUGHING, ALL OF WHICH ARE CHRONIC DUE TO PREEXISTING CONDITIONS.
+
+H - PT HAS A HISTORY OF COPD, BRONCHITIS, PNEUMONIA. WEARS OXYGEN NON COMPLIANTLY. CURRENT RX AND KNOWN ALLERGIES LISTED IF AVAILABLE.
+
+A - ASSESSMENT FOUND PT WALKING/TALKING, GCS 15, FAST ED OF 0. SKIN FLUSH DRY AND WARM; AFEBRILE. AIRWAY OPEN AND PATENT WITH NO SIGNS OF JVD AND TRACHEA MID-LINE. CHEST RISE AND FALL EQUAL BILATERALLY WITH WHEEZING NOTED BILATERALLY. ABDOMEN SOFT NON TENDER IN ALL QUADRANTS WITH HIP STABLE AND INTACT WITH UPP/LOWER EXTREMITIES INTACT WITH POSITIVE PMSX4. VITALS OBTAINED AND NOTED.
+
+R - PT PLACED ON OXYGEN VIA NC AT 2 LPM WHICH IS WHAT PT NORMALLY WEARS AT HOME. NO OTHER RX GIVEN TO THIS PT BY THIS UNIT.
+
+T - PT AMBULATORY ON SCENE TO THE STRETCHER AND SECURED VIA STRETCHER STRAPS, AND TRANSPORTED NON EMERGENCY TO PNH. UPON ARRIVAL TO ED PT REGISTERED WITH ED STAFF AND TRANSFERRED TO ED ROOM WITH CARE AND REPORT GIVEN TO SIGNING NURSE.`;
+
+let sample=null,busy=null;
+(async()=>{
+  const C=typeof claude!=='undefined'&&claude&&claude.use?claude:null;
+  sample=C?await C.use('sample').catch(()=>null):null;
+  if(!sample){$('gen').textContent='Build narrative';$('mode').textContent='Offline mode: the narrative is built right here from your picks. Tap a detail\'s letter to move it to another section.';$('mode').hidden=false;localBuild()}
+  const d=C?await C.use('dictation').catch(()=>null):null;
+  if(d){
+    const mic=$('mic');mic.hidden=false;let on=false;
+    d.onFinal(({text})=>addItem(text));
+    d.onState(({state})=>{on=state==='listening';mic.textContent=on?'■ Stop':'🎙 Dictate'});
+    mic.addEventListener('click',()=>{if(on){d.stop().catch(()=>{})}else{d.start().catch(e=>{if(e&&e.code==='not_granted')mic.hidden=true})}});
+  }
+})();
+
+$('gen').addEventListener('click',()=>{if(q.value.trim()){addItem(q.value);q.value='';grow()}clearTimeout(timer);if(sample)write(true);else localBuild(true)});
+
+/* offline builder: assembles ICHART from the details, no Claude needed */
+function localBuild(manual){
+  if(!items.length){if(manual)say('Add some details first.',true);return}
+  const unit=v('d-unit')||'***';
+  const g={I:[],C:[],H:[],A:[],R:[],T:[]};for(const it of items)(g[it.s]||g.A).push(it.t.trim().replace(/[.\s]+$/,''));
+  const take=(arr,re)=>{const i=arr.findIndex(x=>re.test(x));return i<0?'':arr.splice(i,1)[0]};
+  const sent=a=>a.filter(Boolean).map(x=>x.charAt(0).toUpperCase()+x.slice(1)+'.').join(' ');
+  // I
+  let I=[...g.I];const call=take(I,/^dispatched/i),loc=take(I,/^at a /i),resp=take(I,/^responded/i);
+  const sI=[];sI.push(`${unit} ${call||'dispatched to a ***'}${loc?' '+loc:''}`);if(resp)sI.push(`${unit} ${resp}`);
+  const enr=I.some(x=>/cancelled en route/i.test(x));
+  if(!enr)sI.push(`${unit} arrived on scene`);sI.push(...I);
+  // C
+  let C=[...g.C];const sex=take(C,/^(male|female) pt$/i),age=take(C,/^\d+ ?yo$/i),cc=take(C,/^cc of /i),chron=take(C,/^cc is /i);
+  const sC=[`pt is a ${age?age+' ':''}${sex||'*** pt'} with a ${cc||'CC of ***'}${chron?', '+chron.replace(/^cc is /i,'which is '):''}`,...C];
+  // H
+  let H=[...g.H];const hx=take(H,/^hx of /i);const sH=[hx?'pt has a '+hx.replace(/^hx/i,'history'):'',...H];
+  if(!sH.some(x=>/current rx/i.test(x)))sH.push('current rx and known allergies listed if available');
+  // A
+  let A=[...g.A];const found=take(A,/^pt found /i),gcs=take(A,/^gcs/i),ao=take(A,/^a&o|^unresponsive,/i),fast=take(A,/^fast ed/i),vit=take(A,/^vitals|^pt refused vitals/i);
+  const lead=[found&&found.replace(/^pt found /i,''),gcs,ao,fast].filter(Boolean);
+  const sA=[lead.length?'assessment found pt '+lead.join(', '):'',...A,vit];
+  // R
+  let R=g.R.filter(x=>!/^no (other )?rx given/i.test(x));const sR=R.length?[...R,'no other rx given to this pt by this unit']:['no rx given to this pt by this unit'];
+  // T
+  let T=[...g.T];const mv=take(T,/stretcher$/i),sec=take(T,/^secured/i),tm=take(T,/^transported (non|emerg)/i),dest=take(T,/^transported to /i),pos=take(T,/^transported in /i),ed=take(T,/^upon arrival/i),refused=take(T,/^pt refused transport/i);
+  const sT=[];
+  if(refused){sT.push(refused,...T)}else{
+    let a=mv||'pt moved to the stretcher';if(sec)a+=' and '+sec;
+    a+=', and '+(tm||'transported ***')+(dest?' '+dest.replace(/^transported /i,''):' to ***')+(pos?', '+pos.replace(/^transported /i,''):'');
+    sT.push(a,...T);if(ed)sT.push(ed);
+  }
+  const cancelled=g.I.some(x=>/cancelled (en route|on scene)/i.test(x));
+  let out=[['I',sI],['C',sC],['H',sH],['A',sA],['R',sR],['T',sT]].filter(([L])=>!cancelled||L==='I'||g[L].length).map(([L,a])=>`${L} - ${sent(a)}`).join('\n\n').replace(/\s+,/g,',').replace(/ {2,}/g,' ');
+  if($('d-caps').checked)out=out.toUpperCase();
+  nar.value=out;
+  say(out.includes('***')?'Built. Fill in the *** spots, then copy.':'Built. Review, then copy.');
+}
+async function write(manual){
+  const notes=items.map((it,i)=>`${i+1}. ${it.t}`).join('\n');
+  if(!notes){if(manual){say('Add some details first.',true);q.focus()}return}
+  if(!sample)return;
+  if(busy)busy.abort();busy=new AbortController();
+  const caps=$('d-caps').checked;
+  const prompt=`You write EMS ePCR narratives in ICHART format (Incident, Chief complaint, History, Assessment, Rx/treatment, Transport) for an EMT/paramedic.
+
+Match this example's structure, wording style and abbreviations exactly (one paragraph per letter, each starting "I - ", "C - " etc., blank line between):
+<example>
+${SAMPLE}
+</example>
+
+The notes are a numbered list of details the medic added in whatever order they remembered them, often shorthand, fragments, or several facts mixed into one line. Split every detail into its individual facts and place EACH fact in its correct ICHART section, regardless of where or when it appears in the list:
+- I (Incident): unit, what they were dispatched for, location type, response mode (emergency/lights and sirens or non-emergency), delays, arrival on scene, scene description, who called / bystanders / other agencies on scene, how PT was found if part of the scene.
+- C (Chief complaint): age, sex, chief complaint, onset/duration, whether chronic or new, OPQRST of the complaint, what PT states is wrong.
+- H (History): past medical history, home oxygen use/compliance, blood thinner status if relevant, recent illness, events leading up to the call. Always end H with CURRENT RX AND KNOWN ALLERGIES LISTED IF AVAILABLE.
+- A (Assessment): how PT was found, mental status, GCS, A&O, stroke scale/FAST ED, LKW, skin, temp (afebrile/febrile only), airway, neck/JVD/trachea, chest/lung sounds, abdomen, pelvis, extremities/PMS, 12-lead interpretation, all other exam findings. Order findings head-to-toe like the example. End with VITALS OBTAINED AND NOTED if vitals were taken.
+- R (Rx/treatment): every intervention, oxygen, meds with dose/route, IV/IO, splinting, C-spine, BGL correction, PT response to treatment, any treatment the PT refused.
+- T (Transport): how PT moved to the stretcher, securing, position, transport mode, destination, stroke alert/notifications, changes en route, arrival, transfer of care and who report was given to. If the call was cancelled en route, write ONLY the I section (dispatch, response, who cancelled, no arrival) and omit C, H, A, R and T entirely. If cancelled on scene, write the I section with arrival, who cancelled and PT contact status, and include other sections only if the notes give details for them; never fill skipped sections with ***. If PT refused transport: capacity, risks explained, understanding, advice given, signature and witnesses go here instead.
+If a later detail corrects or contradicts an earlier one (e.g. "actually 4 LPM", "no, female"), use the later one and drop the earlier.
+
+Rules:
+- NEVER write vital sign values (BP, HR, RR, SpO2, temperature numbers, BGL numbers, pain scale numbers), allergy names, or home medication names/lists in the narrative, even if they appear in the notes; those are documented elsewhere in the ePCR. Write VITALS OBTAINED AND NOTED / BGL OBTAINED AND NOTED / CURRENT RX AND KNOWN ALLERGIES LISTED IF AVAILABLE instead. Medications this unit administered DO go in R.
+- Use ONLY facts in the notes below. Never invent findings, vitals, GCS, treatments, doses, times, history or destinations. Do not copy findings from the example unless the notes state them.
+- If the notes say something like "rest normal" / "otherwise unremarkable", you may write normal findings for the body systems listed in the example's assessment.
+- If a section needs information the notes don't give, write *** in its place (e.g. "TRANSPORTED *** TO ***") so the medic can fill it in. If the patient refused or was not transported, write the T section accordingly.
+- Default unit if none given: ${v('d-unit')||'***'}. Default destination if transported and none given: ${v('d-dest')||'***'}.
+- Keep the example's standard closing phrases ("CURRENT RX AND KNOWN ALLERGIES LISTED IF AVAILABLE.", "VITALS OBTAINED AND NOTED." when vitals were taken, "NO OTHER RX GIVEN TO THIS PT BY THIS UNIT." ONLY when this unit gave at least one treatment, otherwise "NO RX GIVEN TO THIS PT BY THIS UNIT." (never say "other" when nothing was given), the ED arrival/report sentence when transported to an ED).
+- Use common EMS abbreviations (PT, CC, SOB, NC, LPM, GCS, PMS, JVD, HX, RX, BILAT etc.).
+- ${caps?'Write everything in ALL CAPS.':'Use normal sentence case.'}
+- Output only the narrative. No preamble, notes or markdown.
+
+<notes>
+${notes}
+</notes>`;
+  $('gen').disabled=true;say('Writing…');nar.value='';
+  try{
+    const r=await sample(prompt,{signal:busy.signal,cache:false,onText:({text})=>{nar.value=text}});
+    nar.value=r.text.trim();
+    say(nar.value.includes('***')?'Done. Fill in the *** spots before copying.':'Done. Review, then copy.');
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    if(e&&e.code==='not_granted'){say('Claude access was declined. Use the Form tab instead.',true);$('gen').disabled=true;sample=null;return}
+    if(e&&e.code==='rate_limited'){say('Too many requests. Wait a minute and try again.',true)}
+    else say('Couldn’t write it this time: '+((e&&e.message)||'unknown error'),true);
+    if(e&&e.text)nar.value=e.text;
+  }finally{if(sample)$('gen').disabled=false}
+}
+
+build();show('ai');nar.value='';say('');
+}
+</script>
+</body>
+</html>
